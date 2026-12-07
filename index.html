@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Party Engineer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud game-show night for a Michigan a cappella group
+   IDEA: a TV quiz-show board lit up on a stage
+   PICTURE: the 5x4 board itself, maize numbers glowing on blue tiles
+   COLOUR and TYPE: Michigan blue field, maize accent, white ink; Anton for numbers, Inter for text
+   LAYOUT: title strip, scoreboard, then the board filling the screen; clue opens full-screen */
+:root{color-scheme:dark;--bg:#001a33;--blue:#00274c;--tile:#0a3d78;--tile2:#06305f;--maize:#ffcb05;--ink:#fff;--mute:#a9bcd6;--red:#ff5a5a;--green:#3ddc84}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#0a3d78 0%,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--maize);outline-offset:2px}
+.disp{font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;letter-spacing:.02em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:16px max(3vw,14px) 8px}
+header h1{margin:0;font-size:clamp(32px,5vw,52px);line-height:1.05;color:var(--maize)}
+header .sub{color:var(--mute);font-size:14px;margin-top:2px}
+.tabs{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.tab{background:var(--tile2);color:var(--ink);padding:0 16px;font-weight:600}
+.tab[aria-pressed=true]{background:var(--maize);color:var(--blue)}
+.ghost{background:transparent;color:var(--mute);border:1px solid #2a4f7d;padding:0 14px}
+</style>
+<header>
+  <div>
+    <h1 class="disp">PARTY ENGINEER</h1>
+    <div class="sub">Michigan G-Men game night · two teams, two rounds</div>
+  </div>
+  <div class="tabs">
+    <button class="tab" id="r1" aria-pressed="true">Round 1</button>
+    <button class="tab" id="r2" aria-pressed="false">Round 2</button>
+    <button class="ghost" id="undo">Undo</button>
+    <button class="ghost" id="reset">New game</button>
+  </div>
+</header>
+
+<style>
+.scores{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:8px max(3vw,14px)}
+.team{background:var(--blue);border:2px solid #1d4a80;border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;transition:border-color .2s,box-shadow .2s}
+.team.turn{border-color:var(--maize);box-shadow:0 0 0 3px rgba(255,203,5,.25)}
+.team input{background:transparent;border:0;color:var(--ink);font:600 17px Inter,sans-serif;padding:4px 0;width:100%;border-bottom:1px dashed #2a4f7d}
+.team .pts{font-size:clamp(34px,5vw,52px);line-height:1;color:var(--maize);grid-row:span 2;text-align:right;white-space:nowrap}
+.team .pts.neg{color:var(--red)}
+.team .tag{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.team .tag button{min-height:32px;padding:0 10px;background:var(--tile2);color:var(--ink);font-size:13px}
+.team.turn .who{color:var(--maize);font-weight:800}
+</style>
+<section class="scores" id="scores"></section>
+
+<style>
+.boardwrap{padding:8px max(3vw,14px) 28px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,.8vw,10px);background:#000c1a;padding:clamp(4px,.8vw,10px);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.cat{background:var(--blue);display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 4px;min-height:clamp(56px,9vh,90px);border-radius:8px;font-size:clamp(13px,1.9vw,24px);line-height:1.1;color:var(--ink);border-bottom:3px solid var(--maize)}
+.cell{background:linear-gradient(180deg,var(--tile),var(--tile2));color:var(--maize);font-size:clamp(22px,4.4vw,60px);min-height:clamp(64px,13vh,130px);border-radius:8px;box-shadow:inset 0 2px 0 rgba(255,255,255,.12),inset 0 -4px 0 rgba(0,0,0,.25);text-shadow:0 3px 0 rgba(0,0,0,.4);transition:transform .12s,filter .12s}
+.cell:hover{transform:translateY(-2px);filter:brightness(1.18)}
+.cell.used{background:#031427;color:transparent;text-shadow:none;box-shadow:none;cursor:default;transform:none;filter:none}
+.note{color:var(--mute);font-size:13px;margin-top:10px;text-align:center}
+.banner{margin:0 0 10px;padding:12px 16px;border-radius:12px;background:var(--maize);color:var(--blue);font-weight:800;display:none;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.banner.on{display:flex}
+.banner button{background:var(--blue);color:var(--maize);padding:0 16px;font-weight:700}
+</style>
+<main class="boardwrap">
+  <div class="banner" id="banner"></div>
+  <div class="board" id="board" aria-label="Game board"></div>
+  <p class="note">Click a box to open it. Team names are editable. Scores and used boxes are saved in this browser.</p>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;background:var(--blue);display:none;flex-direction:column;z-index:10;overflow:auto;padding:clamp(16px,3vw,40px)}
+.modal.on{display:flex;animation:zoom .25s ease-out}
+@keyframes zoom{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+.mhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+.mcat{font-size:clamp(20px,2.6vw,32px);color:var(--mute)}
+.mval{font-size:clamp(32px,5vw,52px);color:var(--maize);line-height:1}
+.kind{display:inline-block;font-size:13px;font-weight:800;background:var(--maize);color:var(--blue);padding:2px 10px;border-radius:99px}
+.kind.act{background:var(--green)}
+.mbody{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px 0;gap:18px}
+.clue{font-family:Anton,Impact,sans-serif;font-size:clamp(28px,4.6vw,52px);line-height:1.12;max-width:22ch;text-wrap:balance;text-transform:uppercase}
+.rules{color:var(--mute);max-width:60ch;font-size:17px}
+.clue.dd{color:var(--maize);font-size:clamp(48px,9vw,110px);animation:pulse 1s ease-in-out 3}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.ans{font-size:clamp(22px,3vw,36px);color:var(--maize);font-weight:800}
+.reveal{background:var(--maize);color:var(--blue);font-weight:800;padding:0 22px}
+.timer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.clock{font-size:clamp(48px,8vw,96px);line-height:1;color:var(--ink);min-width:3ch;font-variant-numeric:tabular-nums}
+.clock.done{color:var(--red)}
+.timer button{background:var(--tile);color:var(--ink);padding:0 14px}
+.mfoot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.amt label{display:block;font-size:13px;color:var(--mute)}
+.amt input{width:100%;font:600 18px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid #2a4f7d;background:var(--tile2);color:var(--ink);padding:0 12px}
+.plus{background:var(--green);color:#002312;font-weight:800;padding:0 10px}
+.minus{background:transparent;color:var(--red);border:2px solid var(--red);font-weight:700;padding:0 10px}
+.none{background:var(--tile);color:var(--ink);padding:0 10px}
+.back{background:transparent;color:var(--mute);border:1px solid #2a4f7d}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mclue"></div>
+
+<script>
+{
+const VALUES=[[200,400,600,800],[600,800,1000,1200]];
+const CATS=['General Knowledge','Alcohol','Group Action','Individual Action','Getting Clitorate'];
+// t: 'q' trivia (q + a) | 'a' action (q + rules, timer secs)
+const C=[
+ [ // ROUND 1
+  [{t:'q',q:'What color is a giraffe\'s tongue?',a:'Dark purple / blue-black'},
+   {t:'q',q:'What is the plastic tip on the end of a shoelace called?',a:'An aglet'},
+   {t:'q',q:'A group of crows has a famously creepy name. What is it called?',a:'A murder of crows'},
+   {t:'q',q:'Botanically speaking, which one is a berry: a strawberry or a banana?',a:'The banana (strawberries are not true berries)'}],
+  [{t:'q',q:'What spirit is the base of a mojito?',a:'Rum (white rum)'},
+   {t:'q',q:'Tequila is made from what plant?',a:'Blue agave'},
+   {t:'q',q:'What does IPA stand for?',a:'India Pale Ale'},
+   {t:'q',q:'By U.S. law, bourbon has to be made from at least 51% of which grain?',a:'Corn'}],
+  [{t:'a',q:'Silent birthday line-up',rules:'Whole team lines up in birthday order (month and day) without talking. Hand signals only. Both teams go at once; first team in the correct order wins.',s:120},
+   {t:'a',q:'Victors sing-off',rules:'Each team sings the chorus of "The Victors" as a group. The host picks the better performance: tuning, blend and spirit all count.',s:60},
+   {t:'a',q:'Team wall sit',rules:'Four players from each team get into a wall sit at the same time. The last team with someone still sitting wins.',s:0},
+   {t:'a',q:'Tallest tower',rules:'Using only things already in the room, each team builds the tallest freestanding tower it can. It has to stand on its own for 5 seconds after time is called.',s:90}],
+  [{t:'a',q:'Push-up contest',rules:'Each team sends one player. Most clean push-ups in 60 seconds wins (chest to fist height, full lockout).',s:60},
+   {t:'a',q:'Plank-off',rules:'One player from each team. Forearm plank, and the last one holding wins. Knees down means you are out.',s:0},
+   {t:'a',q:'Arm wrestle',rules:'One player from each team, best of three. Elbows stay on the table.',s:0},
+   {t:'a',q:'Lowest note wins',rules:'One singer from each team. They take turns sliding down as low as they can go and holding their bottom note for 2 seconds. It has to be an actual pitch, not a growl or vocal fry. The host (or a tuner app) judges, and the lowest note wins.',s:0}],
+  [{t:'q',q:'How many penises does a male snake have?',a:'Two (they are called hemipenes)'},
+   {t:'q',q:'A female kangaroo has how many vaginas?',a:'Three (two for sperm, one middle canal for giving birth)'},
+   {t:'q',q:'The word "vagina" comes from Latin. What did it originally mean?',a:'A sheath or scabbard (for a sword)'},
+   {t:'q',q:'A dried bull penis has a name, and people used to use it as a whip. What is it called?',a:'A pizzle (bull pizzle)'}]
+ ],
+ [ // ROUND 2
+  [{t:'q',q:'Polar bears have white-looking fur. What color is the skin underneath?',a:'Black'},
+   {t:'q',q:'How many hearts does an octopus have?',a:'Three'},
+   {t:'q',q:'Wombats are famous for pooping in what shape?',a:'Cubes'},
+   {t:'q',q:'What chronic condition does George Moussa have?',a:'Diabetes'}],
+  [{t:'q',q:'A whiskey labeled 80 proof is what percent alcohol?',a:'40% (U.S. proof is double the ABV)'},
+   {t:'q',q:'Gin gets its signature flavor from which berry?',a:'Juniper'},
+   {t:'q',q:'Calvados, a brandy from Normandy, France, is made from which fruit?',a:'Apples (some also use pears)'},
+   {t:'q',q:'What green, anise-flavored spirit was banned in the U.S. from 1912 until 2007?',a:'Absinthe'}],
+  [{t:'a',q:'Camera roll archaeology',rules:'Each team digs through every member\'s camera roll to find the oldest photo. No downloads and no shared albums: it has to be a photo that phone took or saved. The oldest date wins. Bonus pride for the most embarrassing one.',s:90},
+   {t:'a',q:'"I love you" race',rules:'Phones out. Every player can text anyone outside this room, but nobody can say it is for a game. The first team to show the host a reply that says "I love you" wins. A reply from Mom counts, and so does a confused ex.',s:0},
+   {t:'a',q:'Stairwell sprint',rules:'Each team sends one runner. On "go," both run all the way down the stairwell, touch the bottom floor, and run all the way back up. The first one back to the host wins. Hold the railings, no shoving, and no skipping steps. Each team screams its runner home.',s:0},
+   {t:'a',q:'Trash can sniper',rules:'Each team picks one shooter. From the same spot, each shooter gets 5 throws with a ball at the trash can. Most makes wins. If it is tied, each shooter takes one more throw, sudden death, until someone misses.',s:0}],
+  [{t:'a',q:'Wall sit duel',rules:'One player from each team. Thighs parallel, back on the wall, and the last one sitting wins.',s:0},
+   {t:'a',q:'Stranger selfie',rules:'One player from each team. On "go," both head outside and get a selfie with someone who is not in the group. The first one back to show the host a selfie wins. Ask first, and the person has to be smiling.',s:0},
+   {t:'a',q:'Ryan signature impression',rules:'One player from each team grabs paper and a pen. Ryan signs his name once for everyone to study, then hides it. Each player has 60 seconds to recreate Ryan\'s signature from memory. Ryan picks the closest one without knowing whose is whose.',s:60},
+   {t:'a',q:"Champion's arm wrestle",rules:'Each team sends its strongest player. Best of three, and switch arms for the tiebreaker.',s:0}],
+  [{t:'q',q:'In most men, which testicle hangs lower: left or right?',a:'The left'},
+   {t:'q',q:'About how many nerve endings does the clitoris have: 80, 8,000, or 800,000?',a:'About 8,000 (newer research says over 10,000)'},
+   {t:'q',q:'Which bird has a corkscrew-shaped penis that can be as long as its whole body: an ostrich, a duck, or a bald eagle?',a:'A duck (the Argentine lake duck)'},
+   {t:'q',pre:'All-in wager! Bet any amount up to your current score.',note:'Type the wager in the Points box below and lock it in. Then click Reveal question.',q:'Which animal has the longest penis relative to its body size: a blue whale, a horse, or a barnacle?',a:'The barnacle (up to about 8 times its own body length)'}]
+ ]
+];
+
+const DD=['0-2','1-2']; // Daily Doubles: R1 General Knowledge 600, R2 Alcohol 1000
+const KEY='partyEngineer.v1';
+const fresh=()=>({names:['Team Maize','Team Blue'],score:[0,0],round:0,turn:0,used:[[],[]],hist:[]});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const board=$('board'),modal=$('modal'),scores=$('scores'),banner=$('banner');
+
+function renderScores(){
+  scores.innerHTML=[0,1].map(i=>`<div class="team${S.turn===i?' turn':''}">
+    <input id="n${i}" aria-label="Team ${i+1} name" maxlength="28">
+    <div class="pts disp${S.score[i]<0?' neg':''}">${S.score[i].toLocaleString()}</div>
+    <div class="tag"><span class="who">${S.turn===i?'Picking now':''}</span>
+      <button data-adj="${i}" data-d="-100" aria-label="Minus 100">−100</button>
+      <button data-adj="${i}" data-d="100" aria-label="Plus 100">+100</button>
+      ${S.turn===i?'':`<button data-turn="${i}">Their pick</button>`}</div></div>`).join('');
+  [0,1].forEach(i=>{const n=$('n'+i);n.value=S.names[i];n.oninput=()=>{S.names[i]=n.value||('Team '+(i+1));save()}});
+}
+function renderBoard(){
+  const r=S.round;
+  $('r1').setAttribute('aria-pressed',r===0);$('r2').setAttribute('aria-pressed',r===1);
+  let h=CATS.map(c=>`<div class="cat disp">${c.toUpperCase()}</div>`).join('');
+  for(let row=0;row<4;row++)for(let col=0;col<5;col++){
+    const id=col+'-'+row,u=S.used[r].includes(id);
+    h+=`<button class="cell disp${u?' used':''}" data-id="${id}" ${u?'aria-disabled="true"':''} aria-label="${CATS[col]} for ${VALUES[r][row]}${u?', used':''}">${VALUES[r][row]}</button>`;
+  }
+  board.innerHTML=h;
+  const done=S.used[r].length===20;
+  if(done&&r===0){banner.innerHTML='<span>Round 1 is done!</span><button id="go2">Start Round 2</button>';banner.classList.add('on');$('go2').onclick=()=>{S.round=1;save();render()}}
+  else if(done){const w=S.score[0]===S.score[1]?'It is a tie! Sudden-death arm wrestle.':`${esc(S.names[S.score[0]>S.score[1]?0:1])} wins Party Engineer!`;banner.innerHTML=`<span>${w}</span>`;banner.classList.add('on')}
+  else banner.classList.remove('on');
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(){renderScores();renderBoard()}
+
+function add(i,d,note){S.score[i]+=d;S.hist.push({i,d,note});if(S.hist.length>200)S.hist.shift();save();renderScores()}
+
+// ---- clue modal + timer
+let cur=null,tmr=null,left=0,actx=null;
+function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.25,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.9);o.start();o.stop(actx.currentTime+.9)}catch(e){}}
+function stopT(){clearInterval(tmr);tmr=null}
+function showClock(){const c=$('clock');if(!c)return;c.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');c.classList.toggle('done',left===0)}
+function setT(s){stopT();left=s;showClock()}
+function startT(){if(tmr||left<=0)return;tmr=setInterval(()=>{left--;showClock();if(left<=0){stopT();beep()}},1000)}
+
+function openClue(id){
+  const [col,row]=id.split('-').map(Number),r=S.round,v=VALUES[r][row];
+  let c=C[r][col][row];
+  if(DD[r]===id)c={...c,pre:'Daily Double!',dd:1,note:`Only ${esc(S.names[S.turn])} plays. Wager up to your score or ${VALUES[r][3]}, whichever is bigger. Type it in the Points box, then click Reveal question.`};
+  let def=v;if(c.pre)def='';
+  cur={id,v,c,col,row};
+  const act=c.t==='a';
+  modal.innerHTML=`<div class="mhead"><div><div class="mcat disp">${CATS[col].toUpperCase()}</div>
+      <span class="kind${act?' act':''}">${c.dd?'Daily Double':act?'Challenge':'Question'}</span></div>
+    <div class="mval disp">${v}</div></div>
+    <div class="mbody"><div class="clue${c.dd?' dd':''}" id="mclue">${c.pre||c.q}</div>
+      ${act?`<div class="rules">${c.rules}</div>
+        <div class="timer"><div class="clock disp" id="clock">0:00</div></div>
+        <div class="timer"><button data-s="10">10s</button><button data-s="30">30s</button><button data-s="60">60s</button><button data-s="90">90s</button><button data-s="120">2 min</button>
+        <button id="tgo" style="background:var(--maize);color:var(--blue);font-weight:800">Start / Pause</button></div>
+        <div class="rules" style="font-size:14px">${c.s?'':'No preset time. Pick a timer above if you want one.'}</div>`
+      :c.pre?`<div class="rules" id="pnote">${c.note}</div><button class="reveal" id="revq">Reveal question</button>
+        <button class="reveal" id="rev" hidden>Reveal answer</button><div class="ans" id="ans" hidden>${c.a}</div>`
+      :`<button class="reveal" id="rev">Reveal answer</button><div class="ans" id="ans" hidden>${c.a}</div>`}
+    </div>
+    <div class="mfoot">
+      <div class="amt"><label for="amt">Points</label><input id="amt" type="number" inputmode="numeric" step="100" value="${def}"></div>
+      ${[0,1].map(i=>`<button class="plus" data-p="${i}">+ ${esc(S.names[i])}</button><button class="minus" data-m="${i}">− ${esc(S.names[i])}</button>`).join('')}
+      <button class="none" id="nobody">No one scores</button>
+      <button class="back" id="back">Back to board</button>
+    </div>`;
+  modal.classList.add('on');
+  if(act){setT(c.s||0)}
+  $('back').focus();
+}
+function closeClue(markUsed){
+  stopT();
+  if(markUsed&&cur&&!S.used[S.round].includes(cur.id)){S.used[S.round].push(cur.id);S.turn=1-S.turn;save()}
+  modal.classList.remove('on');modal.innerHTML='';cur=null;render();
+}
+modal.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!cur)return;
+  const amt=Math.abs(parseInt($('amt').value,10)||0);
+  if(b.id==='revq'){$('mclue').textContent=cur.c.q;$('mclue').classList.remove('dd');$('pnote').hidden=true;b.hidden=true;$('rev').hidden=false}
+  else if(b.id==='rev'){$('ans').hidden=false;b.hidden=true}
+  else if(b.dataset.s){setT(+b.dataset.s)}
+  else if(b.id==='tgo'){tmr?stopT():startT()}
+  else if(b.dataset.p){add(+b.dataset.p,amt);closeClue(true)}
+  else if(b.dataset.m){add(+b.dataset.m,-amt);b.disabled=true;b.style.opacity=.4}
+  else if(b.id==='nobody')closeClue(true);
+  else if(b.id==='back')closeClue(false);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)closeClue(false)});
+
+board.addEventListener('click',e=>{const b=e.target.closest('.cell');if(b&&!b.classList.contains('used'))openClue(b.dataset.id)});
+scores.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.adj)add(+b.dataset.adj,+b.dataset.d);
+  else if(b.dataset.turn){S.turn=+b.dataset.turn;save();renderScores()}});
+$('r1').onclick=()=>{S.round=0;save();render()};
+$('r2').onclick=()=>{S.round=1;save();render()};
+$('undo').onclick=()=>{const h=S.hist.pop();if(h){S.score[h.i]-=h.d;save();renderScores()}};
+let armed=null;
+$('reset').onclick=e=>{const b=e.currentTarget;
+  if(armed){clearTimeout(armed);armed=null;const n=S.names;S=fresh();S.names=n;save();b.textContent='New game';render();return}
+  b.textContent='Click again to reset';armed=setTimeout(()=>{armed=null;b.textContent='New game'},3000)};
+render();
+}
+</script>
+</body>
+</html>
